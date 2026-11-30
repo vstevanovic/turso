@@ -235,6 +235,7 @@ pub fn text_array_literal<'a>(elements: impl IntoIterator<Item = &'a str>) -> St
     result
 }
 
+// FIXME(pg-catalog): An element is written by its engine kind, not by its type. So a boolean element is written as `1`, a float as `inf` or `1.0`, and a float4 with the digits of a float8, where PostgreSQL's array_out calls the output function of the element type (`typoutput` in pg_type). An OUTPUT on `Type`, as it has an INPUT, called here for each element, replaces this and `Dialect::write_array_blob_element`.
 fn write_value_ref_pg(result: &mut String, val: &crate::ValueRef<'_>, dialect: &dyn Dialect) {
     match val {
         crate::ValueRef::Null => result.push_str("NULL"),
