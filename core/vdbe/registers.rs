@@ -127,6 +127,8 @@ impl Registers {
     }
 
     /// Decode a record held in a register into a distinct range of registers.
+    /// The register holds a record that SorterData or MakeRecord wrote, or a
+    /// blob that Column read from a recursive CTE queue.
     pub(crate) fn decode_record_columns(
         &mut self,
         source: usize,
@@ -135,10 +137,12 @@ impl Registers {
     ) -> crate::Result<usize> {
         let nan_policy = self.nan_policy;
         let (source, dests) = self.read_and_write(source, dests);
-        let Register::Record(record) = source else {
-            crate::bail_parse_error!("non-register register in pseudo-record ({source:?})");
+        let payload = match source {
+            Register::Record(record) => record.get_payload(),
+            Register::Value(Value::Blob(blob)) => blob,
+            _ => crate::bail_parse_error!("non-register register in pseudo-record ({source:?})"),
         };
-        let result = ValueIterator::new(record.get_payload())
+        let result = ValueIterator::new(payload)
             .and_then(|mut values| values.decode_into_registers_after(column, dests));
         dests.normalize(nan_policy);
         result
